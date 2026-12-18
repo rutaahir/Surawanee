@@ -1,8 +1,11 @@
 import os
 import re
 import datetime
+import time
 import uuid
 import json
+import urllib.request
+import concurrent.futures
 from django.conf import settings
 from rest_framework import viewsets, status
 from rest_framework.views import APIView
@@ -19,6 +22,87 @@ from .seed_data import (
     DEFAULT_CATEGORIES, DEFAULT_COURSES, DEFAULT_GALLERY,
     DEFAULT_AUDIO, DEFAULT_VIDEOS, DEFAULT_DOCUMENTS, DEFAULT_EVENTS
 )
+
+_EMBED_STATUS_CACHE = {}
+_EMBED_CACHE_TTL_SECONDS = 900
+_YOUTUBE_ID_RE = re.compile(r'^[A-Za-z0-9_-]{5,20}$')
+_ORIGIN_RE = re.compile(r'^https?://[^\s/]+(?::\d+)?/?$')
+
+
+def _check_single_youtube_embed(video_id, referer):
+    """Check whether YouTube allows embedding a video for the given Referer."""
+    cache_key = (referer, video_id)
+    now = time.time()
+    cached = _EMBED_STATUS_CACHE.get(cache_key)
+    if cached and (now - cached['ts']) < _EMBED_CACHE_TTL_SECONDS:
+        return cached['result']
+
+    result = {'embeddable': True, 'reason': None}
+    try:
+        req = urllib.request.Request(
+            f'https://www.youtube.com/embed/{video_id}?rel=0&modestbranding=1',
+            headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Referer': referer,
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode('utf-8', 'ignore')
+        match = re.search(r'"PLAYER_VARS":(\{.*?\}),"', html)
+        if match:
+            player_vars = json.loads(match.group(1))
+            epr_raw = player_vars.get('embedded_player_response') or '{}'
+            epr = json.loads(epr_raw)
+            playability = epr.get('previewPlayabilityStatus', {})
+            status_val = playability.get('status')
+            if status_val in ('UNPLAYABLE', 'ERROR', 'LOGIN_REQUIRED'):
+                result = {
+                    'embeddable': False,
+                    'reason': playability.get('reason') or 'This video is unavailable',
+                }
+    except Exception:
+        # Fail open if upstream check times out or network is restricted
+        result = {'embeddable': True, 'reason': None}
+
+    _EMBED_STATUS_CACHE[cache_key] = {'ts': now, 'result': result}
+    return result
+
+
+class VideoEmbedStatusView(APIView):
+    """Return YouTube embed playability for requested IDs under the caller's origin."""
+
+    def get(self, request):
+        raw_ids = request.query_params.get('ids', '')
+        video_ids = [
+            vid.strip() for vid in raw_ids.split(',')
+            if _YOUTUBE_ID_RE.match(vid.strip())
+        ][:25]
+
+        if not video_ids:
+            return Response({'statuses': {}})
+
+        origin_param = (request.query_params.get('origin') or '').strip()
+        referer = request.META.get('HTTP_REFERER') or ''
+        if origin_param and _ORIGIN_RE.match(origin_param):
+            effective_referer = origin_param.rstrip('/') + '/'
+        elif referer and _ORIGIN_RE.match(referer.split('?', 1)[0]):
+            effective_referer = referer
+        else:
+            scheme = 'https' if request.is_secure() else 'http'
+            effective_referer = f'{scheme}://{request.get_host()}/'
+
+        statuses = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
+            future_map = {
+                executor.submit(_check_single_youtube_embed, vid, effective_referer): vid
+                for vid in video_ids
+            }
+            for future in concurrent.futures.as_completed(future_map):
+                vid = future_map[future]
+                statuses[vid] = future.result()
+
+        return Response({'statuses': statuses, 'referer': effective_referer})
+
 
 class HealthView(APIView):
     def get(self, request):

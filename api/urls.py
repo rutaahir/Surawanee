@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     HealthView, StatsView, AdminVerifyView, AdminResetDataView, FileUploadView,
+    VideoEmbedStatusView,
     CourseViewSet, AudioItemViewSet, VideoItemViewSet, GalleryItemViewSet,
     DocumentItemViewSet, EventViewSet, EnrollmentViewSet, InquiryViewSet, CategoryViewSet
 )
@@ -21,6 +22,7 @@ urlpatterns = [
     path('health', HealthView.as_view()),
     path('stats', StatsView.as_view()),
     path('upload', FileUploadView.as_view()),
+    path('video-embed-status', VideoEmbedStatusView.as_view()),
     path('admin/verify', AdminVerifyView.as_view()),
     path('admin/reset-data', AdminResetDataView.as_view()),
     path('', include(router.urls)),

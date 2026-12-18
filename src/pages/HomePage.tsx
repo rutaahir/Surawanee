@@ -36,6 +36,7 @@ import { AgniParticles } from '../components/common/AgniParticles';
 import { SacredMandala } from '../components/common/SacredMandala';
 import { SacredBackground } from '../components/common/SacredBackground';
 import { AudioItem, VideoItem } from '../types';
+import { YouTubeEmbed } from '../components/common/YouTubeEmbed';
 
 interface HomePageProps {
   onPlayAudio: (audio: AudioItem) => void;
@@ -567,13 +568,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onPlayAudio, onPlayVideo }) 
             >
               {/* Responsive 16:9 YouTube Player Frame */}
               <div className="relative aspect-video bg-black">
-                <iframe
-                  src={`https://www.youtube.com/embed/${video.youtubeId}?rel=0&modestbranding=1`}
-                  title={video.titleEn}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
+                <YouTubeEmbed
+                  youtubeId={video.youtubeId}
+                  title={lang === 'mr' ? video.titleMr : video.titleEn}
+                  thumbnail={video.thumbnail}
+                  speaker={video.speaker}
                 />
               </div>
 

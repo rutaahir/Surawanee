@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Play, Clock, User, Sparkles } from 'lucide-react';
 import { VideoItem } from '../../types';
 import { useAppLanguage } from '../../context/LanguageContext';
+import { YouTubeEmbed } from './YouTubeEmbed';
 
 interface VideoModalProps {
   isOpen?: boolean;
@@ -38,13 +39,11 @@ export const VideoModal: React.FC<VideoModalProps> = ({ isOpen, video, onClose }
 
         {/* Real YouTube Video Player Screen */}
         <div className="relative aspect-video bg-black overflow-hidden">
-          <iframe
-            src={`https://www.youtube.com/embed/${video.youtubeId}?rel=0&modestbranding=1`}
-            title={video.titleEn}
-            className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
+          <YouTubeEmbed
+            youtubeId={video.youtubeId}
+            title={lang === 'mr' ? video.titleMr : video.titleEn}
+            thumbnail={video.thumbnail}
+            speaker={video.speaker}
           />
         </div>
 

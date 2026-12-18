@@ -14,6 +14,7 @@ import { motion } from 'motion/react';
 import { useAppLanguage } from '../context/LanguageContext';
 import { useAppData } from '../context/DataContext';
 import { GalleryItem, VideoItem } from '../types';
+import { YouTubeEmbed, prefetchVideoEmbedStatuses } from '../components/common/YouTubeEmbed';
 
 interface GalleryPageProps {
   onOpenLightbox: (item: GalleryItem, index: number) => void;
@@ -37,6 +38,13 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
       setGalleryTab('photos');
     }
   }, [galleryFilter]);
+
+  // Pre-check YouTube embed playability in one batched request
+  useEffect(() => {
+    if (galleryTab === 'videos' && videoItems.length > 0) {
+      prefetchVideoEmbedStatuses(videoItems.map(v => v.youtubeId));
+    }
+  }, [galleryTab, videoItems]);
 
   const photoCategories = [
     { id: 'all', labelEn: 'All Photos', labelMr: 'सर्व छायाचित्रे' },
@@ -209,13 +217,11 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
                 style={{ transformStyle: 'preserve-3d' }}
               >
                 <div className="relative aspect-video bg-black">
-                  <iframe
-                    src={`https://www.youtube.com/embed/${video.youtubeId}?rel=0&modestbranding=1`}
-                    title={video.titleEn}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
+                  <YouTubeEmbed
+                    youtubeId={video.youtubeId}
+                    title={lang === 'mr' ? video.titleMr : video.titleEn}
+                    thumbnail={video.thumbnail}
+                    speaker={video.speaker}
                   />
                 </div>
 
